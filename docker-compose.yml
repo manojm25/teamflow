@@ -1,0 +1,30 @@
+# Local development: `docker compose up -d` starts the database (and Redis for phase 2).
+# Run the API itself with `npm run dev` for fast reloads,
+# or `docker compose --profile full up --build` to run everything in containers.
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    profiles: [full]
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    ports: ["4000:4000"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/teamflow
+      JWT_ACCESS_SECRET: dev-only-secret-change-me-0123456789abcdef
+      CORS_ORIGIN: http://localhost:5173
+    depends_on:
+      mongo: { condition: service_healthy }
+
+volumes:
+  mongo-data:
